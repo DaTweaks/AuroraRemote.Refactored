@@ -7,8 +7,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.Core", "Aurora
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.Tests", "AuroraRemote.Tests\AuroraRemote.Tests.csproj", "{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.Transport", "AuroraRemote.Transport\AuroraRemote.Transport.csproj", "{073C0DD8-4F83-642B-C20C-DC0F9E711847}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.WinForms", "AuroraRemote.WinForms\AuroraRemote.WinForms.csproj", "{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}"
 EndProject
 Global
@@ -25,10 +23,6 @@ Global
 		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Release|Any CPU.Build.0 = Release|Any CPU
-		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Release|Any CPU.Build.0 = Release|Any CPU
 		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
