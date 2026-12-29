@@ -152,9 +152,16 @@ namespace AuroraRemote
             buttonActions.Add(button_ENT, pressed => radio.Button(AuroraButtons.Enter, pressed));
             buttonActions.Add(button_HGT, pressed => radio.Button(AuroraButtons.LS, pressed));
             buttonActions.Add(button_UP, pressed => radio.Button(AuroraButtons.Up, pressed));
-            buttonActions.Add(button_ON, pressed => radio.Button(AuroraKeys.Power, pressed));
+            buttonActions.Add(button_ON, HandlePower);
             buttonActions.Add(button_EM, pressed => radio.Button(AuroraKeys.Emergency, pressed));
             buttonActions.Add(ServiceMode, pressed => radio.Button(AuroraKeys.ServiceMode, pressed));
+        }
+
+        private async void HandlePower(bool pressed)
+        {
+            try { await radio.ButtonAsync(AuroraKeys.Power, pressed); }
+            catch (OperationCanceledException) { } // Disconnected during the wake pulse.
+            catch (Exception ex) { DebugLogTextInsert("POWER", ex.Message); }
         }
 
         private void ButtonDown(object sender, EventArgs e) => buttonActions[(Button)sender](true);

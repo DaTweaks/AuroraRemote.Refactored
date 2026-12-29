@@ -22,7 +22,12 @@ public class AuroraRadioTests : IDisposable
         public void Open(string portName, PortType type) => IsOpen = true;
         public void Close() => IsOpen = false;
         public void Dispose() => Close();
-        public void Write(byte[] data) => Writes.Add(data.ToArray());
+        public bool FailWrites { get; set; }
+        public void Write(byte[] data)
+        {
+            if (FailWrites) throw new IOException("Simulated port failure");
+            Writes.Add(data.ToArray());
+        }
         public void Receive(params byte[] data) => BytesReceived?.Invoke(data);
         public void Pin(bool cts) => PinChanged?.Invoke(cts);
     }
@@ -211,6 +216,142 @@ public class AuroraRadioTests : IDisposable
         radio.SetPtt(true);
         Assert.Equal(RadioState.Error, radio.Status);
         Assert.Equal(LogLevel.Error, Assert.Single(entries).Level);
+    }
+
+    [Fact]
+    public void InvalidHeaderDoesNotMarkRadioOnline()
+    {
+        port.Receive(0xff, 1, 17);
+        Assert.Equal(RadioConnection.AwaitingResponse, radio.Connection);
+        port.Receive(0xff, 0xe7, 0x81);
+        Assert.Equal(RadioConnection.Online, radio.Connection);
+    }
+
+    [Fact]
+    public void ConvenienceCommandsPreserveWireFormat()
+    {
+        radio.Press(AuroraButtons.One);
+        radio.Release(AuroraButtons.One);
+        radio.StartTransmission();
+        radio.StopTransmission();
+        Assert.Equal(new byte[] { 0x21, 2, 0, 0x87 }, port.Writes[1]);
+        Assert.Equal(new byte[] { 0x21, 2, 0, 0 }, port.Writes[2]);
+        Assert.Equal(new byte[] { 0x21, 2, 0, 0x95 }, port.Writes[3]);
+        Assert.Equal(new byte[] { 0x21, 2, 0, 0 }, port.Writes[4]);
+        Assert.Equal(RadioState.On, radio.Status);
+    }
+
+    private static async Task WaitForTimeout(AuroraRadio target)
+    {
+        var timeout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        target.StatusChanged += state => { if (state == RadioState.Off) timeout.TrySetResult(); };
+        target.Connect("COM5");
+        await timeout.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task PowerPulseIsAsyncAndReleaseIsSentAfterBreak()
+    {
+        var transport = new FakePort();
+        using var target = new AuroraRadio(transport, new FakePort(), new InlineContext(), 100);
+        await WaitForTimeout(target);
+        var press = target.ButtonAsync(AuroraKeys.Power, true);
+        Assert.True(transport.BreakState);
+        Assert.False(press.IsCompleted);
+        var release = target.ButtonAsync(AuroraKeys.Power, false);
+        Assert.Single(transport.Writes);
+        await Task.WhenAll(press, release).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(transport.BreakState);
+        Assert.Equal(new byte[] { 0x21, 2, 0, 0xff }, transport.Writes.Last());
+    }
+
+    [Fact]
+    public async Task ReconnectCancelsBreakAndDropsPendingRelease()
+    {
+        var transport = new FakePort();
+        using var target = new AuroraRadio(transport, new FakePort(), new InlineContext(), 50);
+        await WaitForTimeout(target);
+        var press = target.PowerOnAsync();
+        target.Release(AuroraKeys.Power);
+        target.Disconnect();
+        target.Connect("COM6");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => press);
+        Assert.False(transport.BreakState);
+        Assert.Equal(2, transport.Writes.Count);
+    }
+
+    [Fact]
+    public async Task PttReleaseIsSentEvenWhenRadioStopsResponding()
+    {
+        var transport = new FakePort();
+        using var target = new AuroraRadio(transport, new FakePort(), new InlineContext(), 50);
+        var timedOut = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        target.StatusChanged += state => { if (state == RadioState.Ptt) timedOut.TrySetResult(); };
+        target.Connect("COM5");
+        target.StartTransmission();
+        await timedOut.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        target.StopTransmission();
+        Assert.False(transport.RtsEnable);
+        Assert.Equal(new byte[] { 0x21, 2, 0, 0 }, transport.Writes.Last());
+        Assert.Equal(RadioState.Off, target.Status);
+    }
+
+    [Fact]
+    public void FailedPttWriteReleasesRts()
+    {
+        port.FailWrites = true;
+        Assert.Throws<IOException>(() => radio.StartTransmission());
+        Assert.False(port.RtsEnable);
+        Assert.False(radio.IsTransmitting);
+        Assert.Equal(RadioState.Error, radio.Status);
+    }
+
+    [Fact]
+    public async Task TimeoutDiscardsIncompleteFrame()
+    {
+        var transport = new FakePort();
+        using var target = new AuroraRadio(transport, new FakePort(), new InlineContext(), 100);
+        var timeout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        target.StatusChanged += state => { if (state == RadioState.Off) timeout.TrySetResult(); };
+        List<DisplayUpdate> updates = [];
+        target.DisplayChanged += updates.Add;
+        target.Connect("COM5");
+        transport.Receive(0xff, 5, 16, 0x11);
+        await timeout.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        transport.Receive(0xff, 2, 1, 0x80);
+        Assert.Equal(2, Assert.Single(updates).StartAddress);
+    }
+
+    [Fact]
+    public async Task CallerCanCancelPowerWithoutDisconnecting()
+    {
+        var transport = new FakePort();
+        using var target = new AuroraRadio(transport, new FakePort(), new InlineContext(), 50);
+        await WaitForTimeout(target);
+        using var cancel = new CancellationTokenSource();
+        var pulse = target.PowerOnAsync(cancel.Token);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pulse);
+        Assert.False(transport.BreakState);
+        Assert.True(transport.IsOpen);
+        Assert.Single(transport.Writes);
+    }
+
+    [Fact]
+    public async Task KeepAliveEchoesMostRecentControlByte()
+    {
+        var transport = new FakePort();
+        using var target = new AuroraRadio(transport, new FakePort(), new InlineContext(), 2000, 50);
+        var sent = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        target.LogCommands = true;
+        target.Log += entry =>
+        {
+            if (entry.Source == CommandSource.KeepAlive) sent.TrySetResult(transport.Writes.Last());
+        };
+        target.Connect("COM5");
+        transport.Receive(0xff, 0xe7, 0x99, 0xff, 0xe7, 0x81);
+        var command = await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(new byte[] { 0x21, 2, 0x83, 0x81 }, command);
     }
 
     public void Dispose() => radio.Dispose();
