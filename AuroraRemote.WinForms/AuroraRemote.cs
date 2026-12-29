@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Drawing;
 
-namespace Aurora_Remote
+namespace AuroraRemote
 {
     static class AuroraIcons
     {

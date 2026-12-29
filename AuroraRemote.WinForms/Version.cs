@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace Aurora_Remote
+namespace AuroraRemote
 {
     public static class Version
     {

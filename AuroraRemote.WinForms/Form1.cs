@@ -14,7 +14,7 @@ using System.Windows.Forms;
 using System.Management;
 using System.IO;
 
-namespace Aurora_Remote
+namespace AuroraRemote
 {
 
     public partial class Form1 : Form
@@ -80,13 +80,13 @@ namespace Aurora_Remote
         {
                 try
                 {
-                    ComPort1Number.Text = global::Aurora_Remote.Properties.Settings.Default.ComPortNumber1;
-                    ComPort2Number.Text = global::Aurora_Remote.Properties.Settings.Default.ComPortNumber2;
+                    ComPort1Number.Text = global::AuroraRemote.Properties.Settings.Default.ComPortNumber1;
+                    ComPort2Number.Text = global::AuroraRemote.Properties.Settings.Default.ComPortNumber2;
 
-                    if (global::Aurora_Remote.Properties.Settings.Default.Ptt_timeout != 0)
+                    if (global::AuroraRemote.Properties.Settings.Default.Ptt_timeout != 0)
                     {
-                        textBox_Ptt_timeout.Text = global::Aurora_Remote.Properties.Settings.Default.Ptt_timeout.ToString();
-                        TimerPTT.Interval = global::Aurora_Remote.Properties.Settings.Default.Ptt_timeout * 1000;
+                        textBox_Ptt_timeout.Text = global::AuroraRemote.Properties.Settings.Default.Ptt_timeout.ToString();
+                        TimerPTT.Interval = global::AuroraRemote.Properties.Settings.Default.Ptt_timeout * 1000;
                     }
                     else
                     {
@@ -592,11 +592,11 @@ namespace Aurora_Remote
             byte[] buttonBytes;
             if (btnType == 0)
             {
-                buttonBytes = Aurora_Remote.Display.GetButtonBytes(btnTextSend);
+                buttonBytes = AuroraRemote.Display.GetButtonBytes(btnTextSend);
             }
             else
             {
-                buttonBytes = Aurora_Remote.Display.GetKeyBytes(btnTextSend);
+                buttonBytes = AuroraRemote.Display.GetKeyBytes(btnTextSend);
             }
 
 //            if (btnText == "POWER" && !TimerRadio.Enabled && SerialPort1.IsOpen)
@@ -642,8 +642,8 @@ namespace Aurora_Remote
         }
         private void FunctionPttRts(Boolean button, string sender)
         {
-            byte[] pttOn  = Aurora_Remote.Display.GetButtonBytes("PTT");
-            byte[] pttOff = Aurora_Remote.Display.GetButtonBytes("");
+            byte[] pttOn  = AuroraRemote.Display.GetButtonBytes("PTT");
+            byte[] pttOff = AuroraRemote.Display.GetButtonBytes("");
 
             RadioStatus(true, button);
 

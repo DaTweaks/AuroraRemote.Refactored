@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace Aurora_Remote
+namespace AuroraRemote
 {
     static class Program
     {

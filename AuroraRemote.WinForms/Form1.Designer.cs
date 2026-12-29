@@ -1,4 +1,4 @@
-﻿namespace Aurora_Remote
+﻿namespace AuroraRemote
 {
     partial class Form1
     {
