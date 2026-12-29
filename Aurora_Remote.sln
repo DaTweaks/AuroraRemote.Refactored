@@ -1,9 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 16
-VisualStudioVersion = 16.0.30114.105
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aurora_Remote", "Aurora_Remote\Aurora_Remote.csproj", "{4E45322E-4500-40E0-8B15-9FCFE23E3EE2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.Core", "AuroraRemote.Core\AuroraRemote.Core.csproj", "{5D646926-5278-AD37-B45A-D13202113DAD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.Tests", "AuroraRemote.Tests\AuroraRemote.Tests.csproj", "{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.Transport", "AuroraRemote.Transport\AuroraRemote.Transport.csproj", "{073C0DD8-4F83-642B-C20C-DC0F9E711847}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuroraRemote.WinForms", "AuroraRemote.WinForms\AuroraRemote.WinForms.csproj", "{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -11,10 +17,22 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{4E45322E-4500-40E0-8B15-9FCFE23E3EE2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{4E45322E-4500-40E0-8B15-9FCFE23E3EE2}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{4E45322E-4500-40E0-8B15-9FCFE23E3EE2}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{4E45322E-4500-40E0-8B15-9FCFE23E3EE2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5D646926-5278-AD37-B45A-D13202113DAD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5D646926-5278-AD37-B45A-D13202113DAD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5D646926-5278-AD37-B45A-D13202113DAD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5D646926-5278-AD37-B45A-D13202113DAD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F3CCBDB3-A042-1D52-D085-563BC2AD28F6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{073C0DD8-4F83-642B-C20C-DC0F9E711847}.Release|Any CPU.Build.0 = Release|Any CPU
+		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{047FF0B0-FF7A-42FA-84FC-36D48689EBD3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
