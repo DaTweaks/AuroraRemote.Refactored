@@ -6,7 +6,7 @@ using System.Drawing;
 
 namespace Aurora_Remote
 {
-    class AuroraIcons
+    static class AuroraIcons
     {
 		
 		public static byte[,] topIcons = new byte[,] {
@@ -999,20 +999,29 @@ namespace Aurora_Remote
 
 			return buttonBytes;
 		}
-		public static byte[] GetKeyBytes(string _btnText)
+
+        private static readonly Dictionary<string, byte> Buttons = new()
+        {
+            [""] = 0x00,
+            ["SW1"] = 0x01,
+            ["SW2"] = 0x02,
+            ["SW3"] = 0x04,
+            ["POWER"] = 0x08,
+            ["EM"] = 0x10,
+            ["ServiceMode"] = 0x18
+        };
+
+        public static byte[] GetKeyBytes(string _btnText)
 		{
-			string[] buttonName = { "", "SW1", "SW2", "SW3", "POWER", "EM", "ServiceMode" };
-			byte[] buttonByte = { 0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x18 };
-			byte[] buttonBytes = { 0x21, 0x02, 0x00, 0xff };
+            byte[] buttonBytes = { 0x21, 0x02, 0x00, 0xFF };
 
-			int buttonNo = Array.IndexOf(buttonName, _btnText);
-			if (buttonNo >= 0)
-			{
-				buttonBytes[2] = buttonByte[buttonNo];
-			}
+            if (Buttons.TryGetValue(_btnText, out byte value))
+            {
+                buttonBytes[2] = value;
+            }
 
-			return buttonBytes;
-		}
+            return buttonBytes;
+        }
 
 		//20220928 new function pixel - end
 

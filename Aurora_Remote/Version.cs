@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Aurora_Remote
 {
-    public class Version
+    public static class Version
     {
         public static string NameAndNumber = "Aurora-Remote 1.00 - SA6HBR";
     }
