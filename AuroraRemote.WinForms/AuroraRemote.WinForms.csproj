@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Update="Form1.Display.cs;Form1.Ports.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <EmbeddedResource Remove="Form1.Display.resx;Form1.Ports.resx" />
     <EmbeddedResource Update="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>

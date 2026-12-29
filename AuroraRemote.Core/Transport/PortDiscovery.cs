@@ -7,7 +7,7 @@ namespace AuroraRemote.Core.Transport
     internal static class PortDiscovery
     {
         [SupportedOSPlatform("windows")]
-        public static void ListDevices(Action<string,string> log)
+        public static void ListDevices(Action<CommandSource, string> log)
         {
             ManagementObjectSearcher searcher = new ManagementObjectSearcher("root\\cimv2",
                 "SELECT * FROM Win32_PnPEntity where Caption is not null");
@@ -26,7 +26,7 @@ namespace AuroraRemote.Core.Transport
                                 int startB = CNCB["Caption"].ToString().IndexOf("(COM") + 1;
                                 int endA = CNCA["Caption"].ToString().IndexOf(")", startA);
                                 int endB = CNCB["Caption"].ToString().IndexOf(")", startB);
-                                log("com0com", CNCA["Caption"].ToString().Substring(startA, endA - startA) + " - " + CNCB["Caption"].ToString().Substring(startB, endB - startB));
+                                log(CommandSource.VirtualPortPair, CNCA["Caption"].ToString().Substring(startA, endA - startA) + " - " + CNCB["Caption"].ToString().Substring(startB, endB - startB));
                             }
                         }
                         catch (Exception)
@@ -41,7 +41,7 @@ namespace AuroraRemote.Core.Transport
             {
                 if ((queryObj["Caption"].ToString().IndexOf("(COM") > 0) && (queryObj["Caption"].ToString().IndexOf("com0com") < 0))
                 {
-                    log("Serial interface", queryObj["Caption"].ToString());
+                    log(CommandSource.SerialInterface, queryObj["Caption"].ToString());
                 }
             }
 

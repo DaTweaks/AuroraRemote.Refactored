@@ -28,10 +28,9 @@ namespace AuroraRemote
 
 
             radio = new AuroraRadio(SynchronizationContext.Current);
-            radio.Log += DebugLogTextInsert;
+            radio.Log += OnRadioLog;
             radio.DisplayChanged += UpdateDisplay;
-            radio.DisplayCleared += DisplayClear;
-            radio.StatusChanged += PowerStatusTextUpdate;
+            radio.StatusChanged += OnStatusChanged;
             radio.PttChanged += pressed =>
             {
                 button_PTT.BackColor = pressed ? Color.Red : default;
@@ -268,15 +267,19 @@ namespace AuroraRemote
         {
             radio.SetPtt(false);
         }
-        private void PowerStatusTextUpdate(string status)
+        private void OnStatusChanged(RadioState state)
         {
-            powerStatus.Text = status;
-            powerStatus.ForeColor = status switch
+            if (state == RadioState.Off) DisplayClear();
+
+            (powerStatus.Text, powerStatus.ForeColor) = state switch
             {
-                "PTT" => Color.Red,
-                "TXD" or "ON" => Color.Green,
-                "ERROR" => Color.Orange,
-                _ => Color.Black
+                RadioState.Start => ("START", Color.Black),
+                RadioState.On => ("ON", Color.Green),
+                RadioState.Off => ("OFF", Color.Black),
+                RadioState.Ptt => ("PTT", Color.Red),
+                RadioState.Transmitting => ("TXD", Color.Green),
+                RadioState.Error => ("ERROR", Color.Orange),
+                _ => throw new ArgumentOutOfRangeException(nameof(state))
             };
         }
         #endregion FormTab - Operating
@@ -286,6 +289,24 @@ namespace AuroraRemote
         {
             DebugLogRemoveLines(0);
         }
+        private void OnRadioLog(RadioLogEntry entry)
+        {
+            string label = entry.Source switch
+            {
+                CommandSource.VirtualPortPair => "com0com",
+                CommandSource.SerialInterface => "Serial interface",
+                CommandSource.ExternalProgram => "Program",
+                CommandSource.User => "Button",
+                CommandSource.Connect => "ComPortON1",
+                CommandSource.KeepAlive => "Alive",
+                _ => entry.Source.ToString()
+            };
+            if (entry.Button is { } button) label += $"-{button}";
+            if (entry.Key is { } key) label += $"-{key}";
+            if (entry.Level == LogLevel.Error) label = $"ERROR ({label})";
+            DebugLogTextInsert(label, entry.Message);
+        }
+
         private void DebugLogTextInsert(string program, string text)
         {
             if (logActiveBox.Checked)
@@ -325,7 +346,7 @@ namespace AuroraRemote
             inputString[2] = byte.Parse(textBox_byte_2a.Text, NumberStyles.AllowHexSpecifier);
             inputString[3] = byte.Parse(textBox_byte_3a.Text, NumberStyles.AllowHexSpecifier);
 
-            radio.Send("ButtonByteA",inputString);
+            radio.Send(CommandSource.ButtonByteA, inputString);
         }
         private void ButtonByteB_Click(object sender, EventArgs e)
         {
@@ -336,7 +357,7 @@ namespace AuroraRemote
             inputString[2] = byte.Parse(textBox_byte_2b.Text, NumberStyles.AllowHexSpecifier);
             inputString[3] = byte.Parse(textBox_byte_3b.Text, NumberStyles.AllowHexSpecifier);
 
-            radio.Send("ButtonByteB", inputString);
+            radio.Send(CommandSource.ButtonByteB, inputString);
         }
         #endregion FormTab - Settings
 

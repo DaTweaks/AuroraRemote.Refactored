@@ -6,7 +6,7 @@ namespace AuroraRemote.Core
         {
             if (LogReceived && data.Length > 0)
             {
-                DebugLogTextInsert("Radio", "Com1 RX: " + BitConverter.ToString(data, 0, data.Length).Replace("-", " "));
+                WriteLog(CommandSource.Radio, "Com1 RX: " + BitConverter.ToString(data, 0, data.Length).Replace("-", " "), LogLevel.Debug);
             }
 
             for (int i = 0; i < data.Length; i++)
@@ -16,24 +16,24 @@ namespace AuroraRemote.Core
                     Com.firstByte = Com.lastByte = false;
                     Com.rxPrint = -1;
                 }
-                if (Com.firstByte==false && data[i]== Com.startByte)
+                if (Com.firstByte==false && data[i]== Com.StartByte)
                 {
                     if (Com.rxPrint == 36)
                     {
-                        DebugLogTextInsert("Radio", "Channel: " + BitConverter.ToString(Com.rxArray, 24, 1).Replace("-", " "));
+                        WriteLog(CommandSource.Radio, "Channel: " + BitConverter.ToString(Com.rxArray, 24, 1).Replace("-", " "), LogLevel.Debug);
                     }
                     else if (Com.rxPrint == 11 )
                     {
-                        DebugLogTextInsert("Radio", "Ref. code: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "));
+                        WriteLog(CommandSource.Radio, "Ref. code: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "), LogLevel.Debug);
                     }
-                    else if (Com.rxPrint >= 0 && Com.rxArray[1] != Convert.ToByte("0xde", 16))
+                    else if (Com.rxPrint >= 0 && Com.rxArray[1] != 0xDE)
                     {
-                        DebugLogTextInsert("Radio", "New code: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "));
+                        WriteLog(CommandSource.Radio, "New code: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "), LogLevel.Debug);
                     }
 
                     if (DumpPackets && Com.rxPrint >= 0) // && data.Length > 0)
                     {
-                        DebugLogTextInsert("Radio", "Dump: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "));
+                        WriteLog(CommandSource.Radio, "Dump: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "), LogLevel.Debug);
                     }
 
                     Com.firstByte = true;
@@ -46,13 +46,13 @@ namespace AuroraRemote.Core
                 {
                     Com.rxPrint += 1;
                     Com.rxArray[Com.rxPrint] = data[i];
-                    Com.rxLength = Com.GetBytesLength(Com.rxArray, Com.rxPrint);
+                    Com.rxLength = Com.GetPacketEndIndex(Com.rxArray, Com.rxPrint);
                 }
                 else
                 {
                     Com.rxPrint += 1;
                     Com.rxArray[Com.rxPrint] = data[i];
-                    Com.rxLength = Com.GetBytesLength(Com.rxArray, Com.rxPrint);
+                    Com.rxLength = Com.GetPacketEndIndex(Com.rxArray, Com.rxPrint);
                 }
 
                 if (Com.firstByte && Com.rxLength <= Com.rxPrint)
@@ -64,13 +64,13 @@ namespace AuroraRemote.Core
                 {
                    // if (Com.rxPrint >= 0 && Com.rxArray[2] != Com.rxPrint-2 && Com.rxArray[1] != Convert.ToByte("0xe7", 16))
                    // {
-                   //     DebugLogTextInsert("Radio", "ER2: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "));
+                   //     WriteLog(CommandSource.Radio, "ER2: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "), LogLevel.Debug);
                    // }
 
                     if (DumpPackets && Com.rxPrint >= 0) // && data.Length > 0)
                     {
-                        //DebugLogTextInsert("Radio", "Dump: " + BitConverter.ToString(Com.rxArray, 0, Com.rxLength + 1).Replace("-", " "));
-                        DebugLogTextInsert("Radio", "Dump: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "));
+                        //WriteLog(CommandSource.Radio, "Dump: " + BitConverter.ToString(Com.rxArray, 0, Com.rxLength + 1).Replace("-", " "), LogLevel.Debug);
+                        WriteLog(CommandSource.Radio, "Dump: " + BitConverter.ToString(Com.rxArray, 0, Com.rxPrint + 1).Replace("-", " "), LogLevel.Debug);
                     }
                     Com.firstByte = false;
                     Com.lastByte = false;
@@ -78,10 +78,10 @@ namespace AuroraRemote.Core
   //                  Com.rxLength = 9;
                     if (Com.rxLength >= 0)
                     {
-                        if (Com.rxArray[1] == Com.controlByte)
+                        if (Com.rxArray[1] == Com.ControlByte)
                         {
                             Com.controlStatus = true;
-                            Com.statusByte = Com.rxArray[2];
+                            Com.StatusByte = Com.rxArray[2];
 
                             byte[] displayBackLight = new byte[] { 0x21, 0x02, 0x83, 0x83 };
                             displayBackLight[3] = Com.rxArray[2];
@@ -90,8 +90,9 @@ namespace AuroraRemote.Core
                         }
                         else
                         {
-                            //                            Com.SetByte(Com.rxArray, Com.rxPrint);
-                            DisplayChanged?.Invoke(DisplayUpdate.Decode(Com.rxArray));
+                            // The receive buffer is cleared and reused after each frame.
+                            DisplayChanged?.Invoke(new DisplayUpdate(
+                                Com.rxArray[1], Com.rxArray.AsSpan(3, Com.rxArray[2]).ToArray()));
                         }
                     }
                     Array.Clear(Com.rxArray, 0, Com.rxArray.Length);

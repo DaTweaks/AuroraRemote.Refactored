@@ -4,7 +4,7 @@ namespace AuroraRemote.Core;
 
 public sealed partial class AuroraRadio : IDisposable
 {
-    private readonly ISerialTransport SerialPort1, SerialPort2;
+    private readonly ISerialTransport radioPort, pttPort;
     private readonly RadioTimer TimerPTT, TimerRadio, TimerRadioAlive;
     private readonly object gate = new();
     private readonly SynchronizationContext? context;
@@ -12,12 +12,11 @@ public sealed partial class AuroraRadio : IDisposable
     private volatile bool disposed;
     private int connection, programConnection;
 
-    public event Action<string,string>? Log;
-    public event Action<string>? StatusChanged;
+    public event Action<RadioLogEntry>? Log;
+    public event Action<RadioState>? StatusChanged;
     public event Action<bool>? PttChanged;
-    public event Action? DisplayCleared;
     public event Action<DisplayUpdate>? DisplayChanged;
-    public string Status { get; private set; } = "START";
+    public RadioState Status { get; private set; } = RadioState.Start;
     public bool LogCommands { get; set; }
     public bool LogPtt { get; set; }
     public bool LogReceived { get; set; }
@@ -34,13 +33,13 @@ public sealed partial class AuroraRadio : IDisposable
     internal AuroraRadio(ISerialTransport radio, ISerialTransport program, SynchronizationContext? context = null)
     {
         this.context = context;
-        SerialPort1 = radio;
-        SerialPort2 = program;
+        radioPort = radio;
+        pttPort = program;
         TimerPTT = new(300000, TimerPTToff, Dispatch);
         TimerRadio = new(2000, TimerRadioOff, Dispatch);
         TimerRadioAlive = new(5000, TimerRadioAliveCheck, Dispatch);
-        SerialPort1.BytesReceived += OnBytes;
-        SerialPort2.PinChanged += OnPin;
+        radioPort.BytesReceived += OnBytes;
+        pttPort.PinChanged += OnPin;
     }
 
     // Serial callbacks must return before Close can finish. Preserve their order
@@ -63,19 +62,19 @@ public sealed partial class AuroraRadio : IDisposable
     private void OnBytes(byte[] data)
     {
         int id = Volatile.Read(ref connection);
-        Dispatch(() => { if (connection == id && SerialPort1.IsOpen) Receive(data); });
+        Dispatch(() => { if (connection == id && radioPort.IsOpen) Receive(data); });
     }
 
     private void OnPin(bool cts)
     {
         int id = Volatile.Read(ref programConnection);
-        Dispatch(() => { if (programConnection == id && SerialPort2.IsOpen) FunctionPttRts(cts, "Program"); });
+        Dispatch(() => { if (programConnection == id && pttPort.IsOpen) SetPtt(cts, CommandSource.ExternalProgram); });
     }
 
     public static string[] GetPortNames() => SerialPorts.GetPortNames();
     public void ListDevices()
     {
-        if (OperatingSystem.IsWindows()) PortDiscovery.ListDevices(DebugLogTextInsert);
+        if (OperatingSystem.IsWindows()) PortDiscovery.ListDevices((source, message) => WriteLog(source, message));
     }
 
     public void Connect(string portName)
@@ -86,18 +85,18 @@ public sealed partial class AuroraRadio : IDisposable
             connection++;
             Com.firstByte = Com.lastByte = false;
             Com.rxPrint = -1;
-            SerialPort1.Open(portName, true);
+            radioPort.Open(portName, PortType.Radio);
             try
             {
-                SerialPort1.RtsEnable = false;
-                SerialPort1.DtrEnable = false;
+                radioPort.RtsEnable = false;
+                radioPort.DtrEnable = false;
                 TimerRadio.Enabled = true;
-                KeySend("ComPortON1", [0x00, 0x21, 0x02, 0x85]);
+                KeySend(CommandSource.Connect, [0x00, 0x21, 0x02, 0x85]);
             }
             catch
             {
                 TimerRadio.Enabled = false;
-                SerialPort1.Close();
+                radioPort.Close();
                 throw;
             }
         }
@@ -109,9 +108,9 @@ public sealed partial class AuroraRadio : IDisposable
         {
             connection++;
             TimerPTT.Enabled = false;
-            SerialPort1.RtsEnable = false;
-            SerialPort1.DtrEnable = false;
-            SerialPort1.Close();
+            radioPort.RtsEnable = false;
+            radioPort.DtrEnable = false;
+            radioPort.Close();
             RadioStatus(false);
         }
     }
@@ -122,7 +121,7 @@ public sealed partial class AuroraRadio : IDisposable
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             programConnection++;
-            SerialPort2.Open(portName, false);
+            pttPort.Open(portName, PortType.Ptt);
         }
     }
 
@@ -131,7 +130,7 @@ public sealed partial class AuroraRadio : IDisposable
         lock (gate)
         {
             programConnection++;
-            SerialPort2.Close();
+            pttPort.Close();
         }
     }
 
@@ -146,7 +145,7 @@ public sealed partial class AuroraRadio : IDisposable
         lock (gate)
         {
             var command = RadioCommands.GetButtonBytes(pressed ? button : AuroraButtons.None);
-            KeySend($"Button-{button}", command);
+            KeySend(CommandSource.User, command, button: button);
         }
     }
 
@@ -158,15 +157,15 @@ public sealed partial class AuroraRadio : IDisposable
             if (power) TimerRadioAlive.Enabled = !pressed && TimerRadio.Enabled;
 
             var command = RadioCommands.GetKeyBytes(pressed ? key : AuroraKeys.None);
-            KeySend($"Button-{key}", command, power && pressed);
+            KeySend(CommandSource.User, command, power && pressed, key: key);
         }
     }
 
     public void SetPtt(bool pressed)
     {
-        lock (gate) FunctionPttRts(pressed, "Button");
+        lock (gate) SetPtt(pressed, CommandSource.User);
     }
-    public void Send(string source, byte[] command)
+    public void Send(CommandSource source, byte[] command)
     {
         lock (gate) KeySend(source, command);
     }
@@ -174,16 +173,19 @@ public sealed partial class AuroraRadio : IDisposable
     {
         lock (gate)
         {
-            SerialPort1.RtsEnable = voltage == 13;
-            SerialPort1.DtrEnable = voltage == 12;
+            radioPort.RtsEnable = voltage == 13;
+            radioPort.DtrEnable = voltage == 12;
         }
     }
-    private void DebugLogTextInsert(string source, string message) => Log?.Invoke(source, message);
-    private void PowerStatusTextUpdate(string status)
+    private void WriteLog(CommandSource source, string message, LogLevel level = LogLevel.Information,
+        AuroraButtons? button = null, AuroraKeys? key = null)
+        => Log?.Invoke(new RadioLogEntry(source, level, message, button, key));
+
+    private void UpdateState(RadioState state)
     {
-        if (Status == status) return;
-        Status = status;
-        StatusChanged?.Invoke(status);
+        if (Status == state) return;
+        Status = state;
+        StatusChanged?.Invoke(state);
     }
 
     public void Dispose()
@@ -195,10 +197,10 @@ public sealed partial class AuroraRadio : IDisposable
             TimerPTT.Dispose();
             TimerRadio.Dispose();
             TimerRadioAlive.Dispose();
-            SerialPort1.BytesReceived -= OnBytes;
-            SerialPort2.PinChanged -= OnPin;
-            try { SerialPort1.Dispose(); }
-            finally { SerialPort2.Dispose(); }
+            radioPort.BytesReceived -= OnBytes;
+            pttPort.PinChanged -= OnPin;
+            try { radioPort.Dispose(); }
+            finally { pttPort.Dispose(); }
         }
     }
 }

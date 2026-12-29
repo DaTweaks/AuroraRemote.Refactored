@@ -19,7 +19,7 @@ public class AuroraRadioTests : IDisposable
         public List<byte[]> Writes { get; } = new();
         public event Action<byte[]>? BytesReceived;
         public event Action<bool>? PinChanged;
-        public void Open(string portName, bool readBytes) => IsOpen = true;
+        public void Open(string portName, PortType type) => IsOpen = true;
         public void Close() => IsOpen = false;
         public void Dispose() => Close();
         public void Write(byte[] data) => Writes.Add(data.ToArray());
@@ -88,10 +88,9 @@ public class AuroraRadioTests : IDisposable
         Assert.Empty(updates);
         port.Receive(0x10, 0xff, 0xe7, 0x83);
         var update = Assert.Single(updates);
-        Assert.Equal(new DisplayColumn(89, 0x81, 7), update.Columns[0]);
-        Assert.Equal(new DisplayColumn(90, 0x10, 8), update.Columns[1]);
-        Assert.Equal(new DisplayIcon(0, 60, true), Assert.Single(update.Icons));
-        Assert.Equal("ON", radio.Status);
+        Assert.Equal(89, update.StartAddress);
+        Assert.Equal(new byte[] { 0x81, 0x10 }, update.Data.ToArray());
+        Assert.Equal(RadioState.On, radio.Status);
     }
 
     [Fact]
@@ -108,15 +107,15 @@ public class AuroraRadioTests : IDisposable
     }
 
     [Fact]
-    public void DisconnectStopsWritesAndClearsDisplay()
+    public void DisconnectStopsWritesAndReportsOff()
     {
-        bool cleared = false;
-        radio.DisplayCleared += () => cleared = true;
+        List<RadioState> states = new();
+        radio.StatusChanged += states.Add;
         radio.Disconnect();
         radio.Button(AuroraButtons.One, true);
         Assert.Single(port.Writes);
-        Assert.True(cleared);
-        Assert.Equal("OFF", radio.Status);
+        Assert.Equal(RadioState.Off, Assert.Single(states));
+        Assert.Equal(RadioState.Off, radio.Status);
     }
 
     [Fact]
@@ -130,8 +129,8 @@ public class AuroraRadioTests : IDisposable
         standalonePort.Receive(0xff, 3);
         standalonePort.Receive(1, 0x7f);
         var update = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(new DisplayColumn(3, 0x7f, 8), Assert.Single(update.Columns));
-        Assert.Empty(update.Icons);
+        Assert.Equal(3, update.StartAddress);
+        Assert.Equal(0x7f, Assert.Single(update.Data.ToArray()));
     }
 
     [Fact]
@@ -139,9 +138,9 @@ public class AuroraRadioTests : IDisposable
     {
         var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         radio.LogPtt = true;
-        radio.Log += (source, message) =>
+        radio.Log += entry =>
         {
-            if (source == "Timer" && message == "PTT: off") released.TrySetResult();
+            if (entry.Source == CommandSource.Timer && entry.Level == LogLevel.Information) released.TrySetResult();
         };
         radio.PttTimeoutMilliseconds = 50;
         radio.SetPtt(true);
@@ -159,7 +158,59 @@ public class AuroraRadioTests : IDisposable
         List<DisplayUpdate> updates = new();
         radio.DisplayChanged += updates.Add;
         port.Receive(0xff, 4, 1, 0x22);
-        Assert.Equal(new DisplayColumn(4, 0x22, 8), Assert.Single(Assert.Single(updates).Columns));
+        var update = Assert.Single(updates);
+        Assert.Equal(4, update.StartAddress);
+        Assert.Equal(0x22, Assert.Single(update.Data.ToArray()));
+    }
+
+    [Fact]
+    public void StateChangesAreTypedAndOnlyRaisedOnce()
+    {
+        Assert.Equal(RadioState.Start, radio.Status);
+        List<RadioState> states = new();
+        radio.StatusChanged += states.Add;
+        port.Receive(0xff, 0xe7, 0x83);
+        port.Receive(0xff, 0xe7, 0x83);
+        radio.Disconnect();
+        Assert.Equal(new[] { RadioState.On, RadioState.Off }, states);
+    }
+
+    [Fact]
+    public void CommandLogsIdentifyButtonAndKey()
+    {
+        List<RadioLogEntry> entries = new();
+        radio.LogCommands = true;
+        radio.Log += entries.Add;
+        radio.Button(AuroraButtons.One, true);
+        radio.Button(AuroraKeys.ServiceMode, true);
+        Assert.Equal(AuroraButtons.One, entries[0].Button);
+        Assert.Equal(AuroraKeys.ServiceMode, entries[1].Key);
+        Assert.All(entries, entry => Assert.Equal(LogLevel.Debug, entry.Level));
+    }
+
+    [Fact]
+    public void ExternalPttReportsItsSource()
+    {
+        radio.LogPtt = true;
+        List<RadioLogEntry> entries = new();
+        radio.Log += entries.Add;
+        radio.ConnectProgram("COM4");
+        program.Pin(true);
+        Assert.Equal(CommandSource.ExternalProgram, Assert.Single(entries).Source);
+        Assert.Equal(RadioState.Transmitting, radio.Status);
+        port.Receive(0xff, 0xe7, 0x83);
+        Assert.Equal(RadioState.Ptt, radio.Status);
+    }
+
+    [Fact]
+    public void DisconnectedPttReportsError()
+    {
+        radio.Disconnect();
+        List<RadioLogEntry> entries = new();
+        radio.Log += entries.Add;
+        radio.SetPtt(true);
+        Assert.Equal(RadioState.Error, radio.Status);
+        Assert.Equal(LogLevel.Error, Assert.Single(entries).Level);
     }
 
     public void Dispose() => radio.Dispose();

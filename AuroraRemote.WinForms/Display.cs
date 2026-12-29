@@ -18,22 +18,16 @@ namespace AuroraRemote
 			Height = (_Height) * (_Dot + 1) + 1 + 65;
 			Dot = _Dot;
 		}
-		public static int GetPosXY(int _posX, int _posY, string _xy)
+		public static Point GetPixelPosition(int column, int bit)
 		{
-			int tempPos = 0;
-
-			if (_posY == 7) { _posY++; }
-
-			if (_posX >= 84)
+			if (bit == 7) bit++;
+			if (column >= 84)
 			{
-				_posX -= 84;
-				_posY += 10;
+				column -= 84;
+				bit += 10;
 			}
 
-			if (_xy == "x") { tempPos = (_posX) * (Dot + 1) + 1; }
-			if (_xy == "y") { tempPos = (_posY) * (Dot + 1) + 1 + 65; }
-
-			return tempPos;
+			return new Point(column * (Dot + 1) + 1, bit * (Dot + 1) + 66);
 		}
 
 

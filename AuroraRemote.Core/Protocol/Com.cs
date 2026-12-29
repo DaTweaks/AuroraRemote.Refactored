@@ -12,52 +12,28 @@ namespace AuroraRemote.Core
         public bool controlStatus = false;
 
 
-        public byte startByte = Convert.ToByte("0xff", 16);
-        public byte controlByte = Convert.ToByte("0xe7", 16);
-        public byte powerLedByte = Convert.ToByte("0xa7", 16);
-        public byte maxByte = Convert.ToByte("0x10", 16);
-        public byte zeroByte = Convert.ToByte("0x00", 16);
-        public byte statusByte = Convert.ToByte("0x00", 16);
+        public const byte StartByte = 0xFF;
+        public const byte ControlByte = 0xE7;
+        private const byte PowerLedByte = 0xA7;
+        private const byte MaxByte = 0x10;
+        private const byte ZeroByte = 0x00;
+        public byte StatusByte = 0x00;
 
-        public Int16 rxPrint = -1;
-        public Int16 rxLength = 0;
+        public int rxPrint = -1;
+        public int rxLength = 0;
 
-        public Int16 GetBytesLength(byte[] byteArray, Int16 byteCount)
+        public int GetPacketEndIndex(byte[] buffer, int currentIndex)
         {
-            Int16 length = 9;
+            if (currentIndex < 2)
+                return 9;
 
-            if (byteCount >= 2)
-            {
-                if (byteArray[1] == controlByte)
-                {
-                    length = 2;
-                }
-                else if (byteCount >= 60 || byteArray[2] >= 60)
-                {
-                    length = -1;
-                }
-                else if (byteArray[1] >= zeroByte && byteArray[2] <= maxByte)
-                {
-                    length = Convert.ToInt16(byteArray[2]);
-                    length += 2;
-                }
-                else
-                {
-                    length = -1;
-                }
+            if (buffer[1] == ControlByte)
+                return 2;
 
-            }
-            return length;
+            if (currentIndex >= 60 || buffer[2] > MaxByte)
+                return -1;
+
+            return buffer[2] + 2;
         }
-    	//	public void SetByte(byte[] byteArray, Int16 byteLength)
-	//	{
-	//		Com.startByte = byteArray[1];
-	//		byte countByte = byteArray[2];
-	//
-    //        if (Com.startByte >= zeroByte && Com.startByte <= powerLedByte && Com.startByte + countByte <= 180 && countByte + 2 == byteLength)
-    //        {
-	//			Display.SetPixel(startByte, byteArray.Skip(3).ToArray());
-	//		}
-	//	}
     }
 }

@@ -7,8 +7,9 @@ namespace AuroraRemote
 {
     public partial class Form1
     {
-        private void UpdateDisplay(DisplayUpdate update)
+        private void UpdateDisplay(DisplayUpdate frame)
         {
+            var update = DisplayLayout.Decode(frame);
             Bitmap newDisplayPicture = new Bitmap(DisplayPictureBox.Image);
             using Graphics displayPicture = Graphics.FromImage(newDisplayPicture);
             foreach (var column in update.Columns)
@@ -16,8 +17,8 @@ namespace AuroraRemote
                 for (int b = 0; b < column.PixelCount; b++)
                 {
                     var brush = (column.Value & (1 << b)) != 0 ? Brushes.Green : Brushes.White;
-                    displayPicture.FillRectangle(brush, Display.GetPosXY(column.Position, b, "x"),
-                        Display.GetPosXY(column.Position, b, "y"), Display.Dot, Display.Dot);
+                    var pixel = Display.GetPixelPosition(column.Position, b);
+                    displayPicture.FillRectangle(brush, pixel.X, pixel.Y, Display.Dot, Display.Dot);
                 }
             }
             foreach (var icon in update.Icons)

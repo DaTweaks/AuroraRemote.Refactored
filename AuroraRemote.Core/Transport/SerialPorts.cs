@@ -17,7 +17,7 @@ internal sealed class SerialPorts : ISerialTransport
     public bool BreakState { get => port.BreakState; set => port.BreakState = value; }
     public static string[] GetPortNames() => SerialPort.GetPortNames();
 
-    public void Open(string portName, bool readBytes)
+    public void Open(string portName, PortType type)
     {
         port.PortName = portName;
         port.Open();
@@ -25,7 +25,7 @@ internal sealed class SerialPorts : ISerialTransport
         {
             port.DiscardInBuffer();
             port.DiscardOutBuffer();
-            if (readBytes) port.DataReceived += Read;
+            if (type == PortType.Radio) port.DataReceived += Read;
             else port.PinChanged += OnPinChanged;
         }
         catch

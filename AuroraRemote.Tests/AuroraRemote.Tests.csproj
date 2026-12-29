@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- Test the layout logic without requiring a Windows desktop runtime. -->
+    <Compile Include="..\AuroraRemote.WinForms\DisplayLayout.cs" Link="WinForms\DisplayLayout.cs" />
   </ItemGroup>
 
   <ItemGroup>
